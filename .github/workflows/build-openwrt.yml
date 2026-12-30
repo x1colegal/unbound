@@ -26,11 +26,13 @@ jobs:
             release: 24.10.8
             target: ath79/generic
             packages_branch: openwrt-24.10
+            openwrt_branch: openwrt-24.10
             sdk_archive: openwrt-sdk-24.10.8-ath79-generic_gcc-13.3.0_musl.Linux-x86_64.tar.zst
           - name: Redmi-AC2100
             release: 25.12.2
             target: ramips/mt7621
             packages_branch: openwrt-25.12
+            openwrt_branch: openwrt-25.12
             sdk_archive: openwrt-sdk-25.12.2-ramips-mt7621_gcc-14.3.0_musl.Linux-x86_64.tar.zst
 
     steps:
@@ -111,6 +113,19 @@ jobs:
           cd "$SDK_DIR"
           ./scripts/feeds update -i
           ./scripts/feeds install -a
+
+      - name: Add OpenWrt base package recipes
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --filter=blob:none --sparse --branch "${{ matrix.openwrt_branch }}" \
+            https://github.com/openwrt/openwrt.git openwrt-base
+          cd openwrt-base
+          git sparse-checkout set package/libs/openssl package/libs/openssl-module.mk package/system/ca-certificates
+          cd ..
+          mkdir -p "$SDK_DIR/package/libs" "$SDK_DIR/package/system"
+          cp -a openwrt-base/package/libs/openssl "$SDK_DIR/package/libs/openssl"
+          cp -a openwrt-base/package/libs/openssl-module.mk "$SDK_DIR/package/libs/openssl-module.mk"
+          cp -a openwrt-base/package/system/ca-certificates "$SDK_DIR/package/system/ca-certificates"
 
       - name: Build OpenSSL staging dependency
         run: |
