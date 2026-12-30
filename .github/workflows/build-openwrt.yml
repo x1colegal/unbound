@@ -112,6 +112,12 @@ jobs:
           ./scripts/feeds update -i
           ./scripts/feeds install -a
 
+      - name: Build OpenSSL staging dependency
+        run: |
+          set -euo pipefail
+          cd "$SDK_DIR"
+          make package/libs/openssl/compile -j"$(nproc)" V=s
+
       - name: Build Unbound packages (incremental; no package clean)
         env:
           GITHUB_SHA: ${{ github.sha }}
