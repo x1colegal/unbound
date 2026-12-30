@@ -1067,6 +1067,15 @@ server_sock_queue_timeout: VAR_SOCK_QUEUE_TIMEOUT STRING_ARG
 		free($2);
 	}
 	;
+server_prefer_tcp_upstream: VAR_PREFER_TCP_UPSTREAM STRING_ARG
+	{
+		OUTYY(("P(server_prefer_tcp_upstream:%s)\\n", $2));
+		if(strcmp($2, "yes") != 0 && strcmp($2, "no") != 0)
+			yyerror("expected yes or no.");
+		else cfg_parser->cfg->prefer_tcp_upstream = (strcmp($2, "yes")==0);
+		free($2);
+	}
+	;
 server_tcp_upstream: VAR_TCP_UPSTREAM STRING_ARG
 	{
 		OUTYY(("P(server_tcp_upstream:%s)\n", $2));
