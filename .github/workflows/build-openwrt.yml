@@ -47,7 +47,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          index="https://downloads.openwrt.org/releases/${{ matrix.release }}/targets/${{ matrix.target }}/"
+          index="https://openwrt.mirror.garr.it/mirrors/openwrt/releases/${{ matrix.release }}/targets/${{ matrix.target }}/"
           archive="${{ matrix.sdk_archive }}"
           curl -fsSI "$index$archive" >/dev/null
           echo "url=$index$archive" >> "$GITHUB_OUTPUT"
@@ -57,7 +57,7 @@ jobs:
       - name: Download and extract SDK
         run: |
           set -euo pipefail
-          curl -fL "${{ steps.sdk.outputs.url }}" -o sdk.tar
+          curl -6 --http2 -fL --retry 3 --retry-all-errors --connect-timeout 20 "${{ steps.sdk.outputs.url }}" -o sdk.tar
           mkdir sdk
           case "${{ steps.sdk.outputs.archive }}" in
             *.tar.zst) tar --zstd -xf sdk.tar -C sdk --strip-components=1 ;;
