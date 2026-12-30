@@ -1,0 +1,115 @@
+name: Build Unbound (OpenWrt SDK)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/prefer-tcp-upstream
+    paths:
+      - '.github/workflows/build-openwrt.yml'
+      - 'util/**'
+      - 'iterator/**'
+      - 'services/**'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: EAP225-V3
+            release: 24.10.8
+            target: ath79/generic
+            packages_branch: openwrt-24.10
+          - name: Redmi-AC2100
+            release: 25.12.2
+            target: ramips/mt7621
+            packages_branch: openwrt-25.12
+
+    steps:
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang flex bison g++ gawk \
+            gcc-multilib g++-multilib gettext git libncurses-dev libssl-dev \
+            python3 python3-distutils python3-setuptools rsync unzip zlib1g-dev \
+            file wget curl zstd
+
+      - name: Resolve SDK download
+        id: sdk
+        shell: bash
+        run: |
+          set -euo pipefail
+          index="https://downloads.openwrt.org/releases/${{ matrix.release }}/targets/${{ matrix.target }}/"
+          html="$(curl -fsSL "$index")"
+          sdk="$(printf '%s' "$html" | grep -oE 'openwrt-sdk-[^"]+Linux-x86_64.tar\\.(zst|xz|gz)' | sort -Vu | tail -n1)"
+          test -n "$sdk"
+          echo "url=$index$sdk" >> "$GITHUB_OUTPUT"
+          echo "archive=$sdk" >> "$GITHUB_OUTPUT"
+          echo "SDK: $sdk"
+
+      - name: Download and extract SDK
+        run: |
+          set -euo pipefail
+          curl -fL "${{ steps.sdk.outputs.url }}" -o sdk.tar
+          mkdir sdk
+          case "${{ steps.sdk.outputs.archive }}" in
+            *.tar.zst) tar --zstd -xf sdk.tar -C sdk --strip-components=1 ;;
+            *.tar.xz) tar -xJf sdk.tar -C sdk --strip-components=1 ;;
+            *.tar.gz) tar -xzf sdk.tar -C sdk --strip-components=1 ;;
+          esac
+          echo "SDK_DIR=$PWD/sdk" >> "$GITHUB_ENV"
+
+      - name: Fetch OpenWrt package recipe
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch "${{ matrix.packages_branch }}" \
+            https://github.com/openwrt/packages.git packages-feed
+          mkdir -p "$SDK_DIR/package/feeds/packages"
+          cp -a packages-feed/net/unbound "$SDK_DIR/package/feeds/packages/unbound"
+
+      - name: Point package recipe to this fork
+        run: |
+          set -euo pipefail
+          cd "$SDK_DIR/package/feeds/packages/unbound"
+          sed -i '/^PKG_SOURCE_URL:=/d; /^PKG_SOURCE:=/d; /^PKG_SOURCE_PROTO:=/d; /^PKG_SOURCE_VERSION:=/d; /^PKG_SOURCE_SUBDIR:=/d; /^PKG_HASH:=/d' Makefile
+          sed -i '/^PKG_VERSION:=/a PKG_SOURCE_PROTO:=git\nPKG_SOURCE_URL:=https://github.com/x1colegal/unbound.git\nPKG_SOURCE_VERSION:=${GITHUB_SHA}\nPKG_SOURCE:=$(PKG_NAME)-$(PKG_VERSION)-$(PKG_SOURCE_VERSION).tar.xz\nPKG_SOURCE_SUBDIR:=$(PKG_NAME)-$(PKG_VERSION)' Makefile
+          sed -i "s/^PKG_VERSION:=.*/PKG_VERSION:=1.26.3-prefer-tcp/" Makefile
+          grep -E '^PKG_(VERSION|SOURCE_PROTO|SOURCE_URL|SOURCE_VERSION|SOURCE_SUBDIR):=' Makefile
+
+      - name: Configure SDK package feeds
+        run: |
+          set -euo pipefail
+          cd "$SDK_DIR"
+          ./scripts/feeds update -i
+          ./scripts/feeds install -a
+
+      - name: Build Unbound packages (incremental; no package clean)
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          cd "$SDK_DIR"
+          make defconfig
+          make package/feeds/packages/unbound/compile -j"$(nproc)" V=s
+
+      - name: Collect IPK packages
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/output/${{ matrix.name }}"
+          find "$SDK_DIR/bin" -type f \\( -name '*unbound*.ipk' -o -name '*libunbound*.ipk' \\) \
+            -exec cp -v {} "$GITHUB_WORKSPACE/output/${{ matrix.name }}/" \\;
+          test -n "$(find "$GITHUB_WORKSPACE/output/${{ matrix.name }}" -type f -name '*.ipk' -print -quit)"
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: unbound-${{ matrix.name }}
+          path: output/${{ matrix.name }}/*.ipk
+          if-no-files-found: error
+          retention-days: 30
