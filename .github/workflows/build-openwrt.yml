@@ -26,10 +26,12 @@ jobs:
             release: 24.10.8
             target: ath79/generic
             packages_branch: openwrt-24.10
+            sdk_archive: openwrt-sdk-24.10.8-ath79-generic_gcc-13.3.0_musl.Linux-x86_64.tar.zst
           - name: Redmi-AC2100
             release: 25.12.2
             target: ramips/mt7621
             packages_branch: openwrt-25.12
+            sdk_archive: openwrt-sdk-25.12.2-ramips-mt7621_gcc-14.3.0_musl.Linux-x86_64.tar.zst
 
     steps:
       - name: Install build dependencies
@@ -46,12 +48,11 @@ jobs:
         run: |
           set -euo pipefail
           index="https://downloads.openwrt.org/releases/${{ matrix.release }}/targets/${{ matrix.target }}/"
-          html="$(curl -fsSL "$index")"
-          sdk="$(printf '%s' "$html" | grep -oE 'openwrt-sdk-[^"]+Linux-x86_64.tar\\.(zst|xz|gz)' | sort -Vu | tail -n1)"
-          test -n "$sdk"
-          echo "url=$index$sdk" >> "$GITHUB_OUTPUT"
-          echo "archive=$sdk" >> "$GITHUB_OUTPUT"
-          echo "SDK: $sdk"
+          archive="${{ matrix.sdk_archive }}"
+          curl -fsSI "$index$archive" >/dev/null
+          echo "url=$index$archive" >> "$GITHUB_OUTPUT"
+          echo "archive=$archive" >> "$GITHUB_OUTPUT"
+          echo "SDK: $archive"
 
       - name: Download and extract SDK
         run: |
