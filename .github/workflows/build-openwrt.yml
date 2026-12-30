@@ -103,7 +103,10 @@ jobs:
           sed -i '/^PKG_SOURCE_URL:=/d; /^PKG_SOURCE:=/d; /^PKG_SOURCE_PROTO:=/d; /^PKG_SOURCE_VERSION:=/d; /^PKG_SOURCE_SUBDIR:=/d; /^PKG_HASH:=/d' Makefile
           sed -i '/^PKG_VERSION:=/a PKG_SOURCE_PROTO:=git\nPKG_SOURCE_URL:=https://github.com/x1colegal/unbound.git\nPKG_SOURCE_VERSION:=${GITHUB_SHA}\nPKG_SOURCE:=$(PKG_NAME)-$(PKG_VERSION)-$(PKG_SOURCE_VERSION).tar.xz\nPKG_SOURCE_SUBDIR:=$(PKG_NAME)-$(PKG_VERSION)' Makefile
           sed -i "s/^PKG_VERSION:=.*/PKG_VERSION:=1.26.3-prefer-tcp/" Makefile
-          grep -E '^PKG_(VERSION|SOURCE_PROTO|SOURCE_URL|SOURCE_VERSION|SOURCE_SUBDIR):=' Makefile
+          sed -i 's/DEPENDS:=+ca-bundle +libopenssl +@OPENSSL_WITH_EC/DEPENDS:=+ca-bundle/' Makefile
+          sed -i '/^[[:space:]]*--with-ssl=/d' Makefile
+          sed -i '/^[[:space:]]*--with-libexpat=/i\	--without-ssl \\' Makefile
+          grep -E '^(PKG_(VERSION|SOURCE_PROTO|SOURCE_URL|SOURCE_VERSION|SOURCE_SUBDIR):=|  DEPENDS:=)|--without-ssl' Makefile
 
       - name: Configure SDK package feeds
         run: |
@@ -111,12 +114,6 @@ jobs:
           cd "$SDK_DIR"
           ./scripts/feeds update -i
           ./scripts/feeds install -a
-
-      - name: Build OpenSSL staging dependency
-        run: |
-          set -euo pipefail
-          cd "$SDK_DIR"
-          make package/libs/openssl/compile -j"$(nproc)" V=s
 
       - name: Build Unbound packages (incremental; no package clean)
         env:
