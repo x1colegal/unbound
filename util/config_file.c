@@ -119,6 +119,7 @@ config_create(void)
 	cfg->tcp_reuse_timeout = 60 * 1000; /* 60s in milisecs */
 	cfg->max_reuse_tcp_queries = 200;
 	cfg->tcp_upstream = 0;
+	cfg->prefer_tcp_upstream = 0;
 	cfg->udp_upstream_without_downstream = 0;
 	cfg->tcp_mss = 0;
 	cfg->outgoing_tcp_mss = 0;
@@ -615,6 +616,7 @@ int config_set_option(struct config_file* cfg, const char* opt,
 	else S_YNO("prefer-ip4:", prefer_ip4)
 	else S_YNO("prefer-ip6:", prefer_ip6)
 	else S_YNO("tcp-upstream:", tcp_upstream)
+	else S_YNO("prefer-tcp-upstream:", prefer_tcp_upstream)
 	else S_YNO("udp-upstream-without-downstream:",
 		udp_upstream_without_downstream)
 	else S_NUMBER_NONZERO("tcp-mss:", tcp_mss)
@@ -1182,6 +1184,7 @@ config_get_option(struct config_file* cfg, const char* opt,
 	else O_YNO(opt, "prefer-ip4", prefer_ip4)
 	else O_YNO(opt, "prefer-ip6", prefer_ip6)
 	else O_YNO(opt, "tcp-upstream", tcp_upstream)
+	else O_YNO(opt, "prefer-tcp-upstream", prefer_tcp_upstream)
 	else O_YNO(opt, "udp-upstream-without-downstream", udp_upstream_without_downstream)
 	else O_DEC(opt, "tcp-mss", tcp_mss)
 	else O_DEC(opt, "outgoing-tcp-mss", outgoing_tcp_mss)
