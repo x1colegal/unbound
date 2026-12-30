@@ -109,6 +109,8 @@ struct config_file {
 	int tcp_auth_query_timeout;
 	/** tcp upstream queries (no UDP upstream queries) */
 	int tcp_upstream;
+	/** Prefer TCP for upstream queries, retry over UDP after TCP failure. */
+	int prefer_tcp_upstream;
 	/** udp upstream enabled when no UDP downstream is enabled (do_udp no)*/
 	int udp_upstream_without_downstream;
 	/** maximum segment size of tcp socket which queries are answered */
