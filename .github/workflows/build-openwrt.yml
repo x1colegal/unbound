@@ -47,23 +47,45 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          index="https://openwrt.mirror.garr.it/mirrors/openwrt/releases/${{ matrix.release }}/targets/${{ matrix.target }}/"
           archive="${{ matrix.sdk_archive }}"
-          curl -fsSI "$index$archive" >/dev/null
-          echo "url=$index$archive" >> "$GITHUB_OUTPUT"
+          version="${{ matrix.release }}"
+          target="${{ matrix.target }}"
           echo "archive=$archive" >> "$GITHUB_OUTPUT"
-          echo "SDK: $archive"
+          echo "relative_path=releases/$version/targets/$target/$archive" >> "$GITHUB_OUTPUT"
+          echo "SDK archive: $archive"
 
       - name: Download and extract SDK
+        shell: bash
         run: |
           set -euo pipefail
-          curl -6 --http2 -fL --retry 3 --retry-all-errors --connect-timeout 20 "${{ steps.sdk.outputs.url }}" -o sdk.tar
+          relative_path="${{ steps.sdk.outputs.relative_path }}"
+          mirrors=(
+            "https://ftp.nluug.nl/os/Linux/distr/openwrt"
+            "https://openwrt.pixeldeck.net"
+            "https://downloads.openwrt.org"
+          )
+          downloaded=0
+          for mirror in "${mirrors[@]}"; do
+            url="$mirror/$relative_path"
+            echo "::group::Trying $url"
+            if curl --http1.1 -fL --retry 1 --retry-all-errors --connect-timeout 20 --max-time 1800 "$url" -o sdk.tar.part; then
+              if zstd -t sdk.tar.part; then
+                mv sdk.tar.part sdk.tar
+                downloaded=1
+                echo "::endgroup::"
+                echo "Downloaded valid SDK from $mirror"
+                break
+              fi
+              echo "Downloaded archive failed zstd integrity check"
+            else
+              echo "Mirror download failed: $mirror"
+            fi
+            rm -f sdk.tar.part
+            echo "::endgroup::"
+          done
+          test "$downloaded" -eq 1
           mkdir sdk
-          case "${{ steps.sdk.outputs.archive }}" in
-            *.tar.zst) tar --zstd -xf sdk.tar -C sdk --strip-components=1 ;;
-            *.tar.xz) tar -xJf sdk.tar -C sdk --strip-components=1 ;;
-            *.tar.gz) tar -xzf sdk.tar -C sdk --strip-components=1 ;;
-          esac
+          tar --zstd -xf sdk.tar -C sdk --strip-components=1
           echo "SDK_DIR=$PWD/sdk" >> "$GITHUB_ENV"
 
       - name: Fetch OpenWrt package recipe
