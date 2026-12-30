@@ -3106,7 +3106,8 @@ processQueryTargets(struct module_qstate* qstate, struct iter_qstate* iq,
 		iq->dnssec_expected, iq->caps_fallback || is_caps_whitelisted(
 		ie, iq), sq_check_ratelimit, &target->addr, target->addrlen,
 		iq->dp->name, iq->dp->namelen,
-		(iq->dp->tcp_upstream || qstate->env->cfg->tcp_upstream),
+		(iq->dp->tcp_upstream || qstate->env->cfg->tcp_upstream ||
+		 (qstate->env->cfg->prefer_tcp_upstream && target->attempts == 1)),
 		(iq->dp->ssl_upstream || qstate->env->cfg->ssl_upstream),
 		target->tls_auth_name, qstate, &sq_was_ratelimited,
 		&iq->ratelimit_incremented);
